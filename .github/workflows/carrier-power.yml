@@ -34,11 +34,13 @@ jobs:
     steps:
     - name: Install checkout and Python tools
       run: |
-        apt-get update
-        apt-get install -y --no-install-recommends ca-certificates git git-lfs python3
+        apt-get -o Acquire::Retries=2 update
+        apt-get -o Acquire::Retries=2 install -y --no-install-recommends ca-certificates git git-lfs python3
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
         lfs: true
+    - name: Verify the event revision
+      run: test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
     - run: python3 -m unittest discover -s designs/carrier/wall-power/firmware
     - run: python3 -m unittest discover -s designs/carrier
     needs:
@@ -55,8 +57,8 @@ jobs:
     steps:
     - name: Install checkout and PPA tools
       run: |
-        apt-get update
-        apt-get install -y --no-install-recommends ca-certificates git software-properties-common
+        apt-get -o Acquire::Retries=2 update
+        apt-get -o Acquire::Retries=2 install -y --no-install-recommends ca-certificates git software-properties-common
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
     - name: Install KiCad 10
       env:
@@ -64,7 +66,7 @@ jobs:
       run: |
         add-apt-repository --yes --no-update ppa:kicad/kicad-10.0-releases
         apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
-        apt-get install -y --no-install-recommends kicad kicad-footprints kicad-symbols
+        apt-get -o Acquire::Retries=2 install -y --no-install-recommends kicad kicad-footprints kicad-symbols
         version=$(kicad-cli version)
         [[ "$version" == 10.* ]]
         mkdir -p "$HOME/.config/kicad/10.0"
@@ -170,7 +172,7 @@ jobs:
   workflow_dispatch:
   push:
     branches:
-    - master
+    - '**'
     paths:
     - designs/carrier/**
     - site/assets/rev-a-print.zip
