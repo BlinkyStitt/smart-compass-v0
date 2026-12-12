@@ -172,7 +172,8 @@ jobs:
   workflow_dispatch:
   push:
     branches:
-    - '**'
+      - "**"
+      - "!master"
     paths:
     - designs/carrier/**
     - site/assets/rev-a-print.zip
