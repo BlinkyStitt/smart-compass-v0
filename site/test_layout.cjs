@@ -27,7 +27,15 @@ async function check() {
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.route('**/app.js', route => route.fulfill({contentType: 'application/javascript', body: 'throw new Error("stale player script fixture")'}));
-        await page.goto(url);
+        let releaseImage;
+        if (width === 390) {
+          const imageGate = new Promise(resolve => { releaseImage = resolve; });
+          await page.route('**/assets/narrow-side-*.png', async route => {
+            await imageGate;
+            await route.continue();
+          });
+        }
+        await page.goto(url, {waitUntil: 'domcontentloaded'});
         assert.match(await page.locator('script[src*="app-"]').getAttribute('src'), /app-script-[0-9a-f]{12}\.js$/, 'Player script URL changes with its content');
         assert.equal(await page.locator('main [data-autoplay] video').count(), 1, 'Only the current design autoplays');
         assert.equal(await page.locator('#assembly-video, [src*="assembly-movie"], [href*="assembly-movie"]').count(), 0, 'The earlier prototype is absent');
@@ -51,12 +59,21 @@ async function check() {
         const previewLabel = await page.locator('#narrow-video').getAttribute('aria-label');
         assert.match(previewLabel, /Pride rainbow chase, all sections lit/);
         if (width === 390) {
-          await page.locator('#narrow-video').tap();
+          const preview = page.locator('#narrow-video');
+          // Simulate a tap while the poster is visible but source selection is pending.
+          const declaredSrc = await preview.locator('source').evaluate(source => source.src);
+          await preview.evaluate(video => {
+            Object.defineProperty(video, 'currentSrc', {configurable: true, value: ''});
+          });
+          await preview.tap();
+          await preview.evaluate(video => { delete video.currentSrc; });
           const viewer = page.getByRole('dialog', {name: 'Full-screen media'});
           await viewer.waitFor({state: 'visible'});
           assert.ok(!(await viewer.innerText()).includes(previewLabel), 'The video description is not displayed as a caption');
           const video = viewer.locator('video');
           assert.equal(await video.getAttribute('aria-label'), previewLabel);
+          assert.equal(await video.evaluate(element => element.src), declaredSrc,
+            'The viewer loads the declared MP4 before inline source selection');
           await page.waitForFunction(() => document.querySelector('.media-viewer video').videoHeight > 0);
           assert.ok(await video.evaluate(v => !v.controls && v.loop), 'Native controls start hidden');
           await assertViewportFit(video);
@@ -101,7 +118,13 @@ async function check() {
           if (width < 620) await link.tap(); else await link.click();
           const dialog = page.getByRole('dialog', {name: 'Full-screen media'});
           await dialog.waitFor({state: 'visible'});
+          if (releaseImage && i === 0) {
+            assert.equal(await dialog.getByRole('status').textContent(), 'Loading image…');
+            assert.equal(await link.locator('img').evaluate(image => image.naturalWidth), 0);
+            releaseImage();
+          }
           await page.waitForFunction(() => { const i = document.querySelector('.media-viewer img'); return i?.complete && i.naturalWidth > 0; });
+          await page.waitForFunction(() => document.querySelector('.media-viewer [role="status"]').textContent === '');
           const box = await dialog.boundingBox();
           assert.ok(box.width >= width && box.height >= 900, 'Viewer fills the viewport');
           assert.equal(page.url(), href, 'Image tap keeps the page in place');

@@ -160,8 +160,8 @@ function openViewer(trigger, original, src) {
   opener = trigger;
   viewerOpen = true;
   players.forEach(controller => controller.sync());
-  message.textContent = '';
   const isVideo = original instanceof HTMLVideoElement;
+  message.textContent = isVideo ? 'Loading video…' : 'Loading image…';
   const media = document.createElement(isVideo ? 'video' : 'img');
   const label = original.getAttribute('alt') || original.getAttribute('aria-label') || 'Prototype view';
   if (isVideo) {
@@ -184,6 +184,7 @@ function openViewer(trigger, original, src) {
     });
 
     media.autoplay = original.autoplay;
+    media.preload = 'auto';
     media.loop = true;
     media.defaultMuted = true;
     media.muted = true;
@@ -192,7 +193,14 @@ function openViewer(trigger, original, src) {
   } else {
     media.alt = label;
   }
-  media.addEventListener('error', () => { message.textContent = 'This view could not load. Close it and use the direct file link to retry.'; });
+  media.addEventListener(isVideo ? 'loadeddata' : 'load', () => {
+    if (activeMedia === media && viewer.open) message.textContent = '';
+  }, {once: true});
+  media.addEventListener('error', () => {
+    if (activeMedia === media && viewer.open) {
+      message.textContent = 'This view could not load. Close it and use the direct file link to retry.';
+    }
+  });
   media.src = src;
   activeMedia = media;
   viewer.insertBefore(media, message);
@@ -217,7 +225,11 @@ document.querySelectorAll('video').forEach(video => {
   video.setAttribute('role', 'button');
   video.setAttribute('aria-description', 'Open full screen');
   video.setAttribute('aria-haspopup', 'dialog');
-  const open = () => openViewer(video, video, video.currentSrc || video.src);
+  const open = () => {
+    // A poster can be visible before the browser selects the nested MP4.
+    const src = video.currentSrc || video.src || video.querySelector('source[src]')?.src;
+    openViewer(video, video, src);
+  };
   video.addEventListener('click', open);
   video.addEventListener('keydown', event => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
