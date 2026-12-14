@@ -9,7 +9,7 @@ import tempfile
 import zipfile
 
 from layout import BASELINE, HARDWARE, PRINT_PARTS, REVISED_PRINTS, ROOT
-from print_inputs import FIT_SAMPLES, MANIFEST_NAME, digest, fit_inputs, package_inputs
+from print_inputs import FIT_SAMPLES, MANIFEST_NAME, digest, fit_inputs, package_inputs, verify_archive
 
 FIRST_FIT = '''
 ## Interface test pieces
@@ -128,6 +128,7 @@ def write_archive(package, destination):
         with zipfile.ZipFile(path, "w") as archive:
             for source in sorted(package.iterdir()):
                 archive.writestr(zipfile.ZipInfo(source.name), source.read_bytes(), zipfile.ZIP_DEFLATED)
+        verify_archive(path.read_bytes())
         path.replace(destination)
 
 

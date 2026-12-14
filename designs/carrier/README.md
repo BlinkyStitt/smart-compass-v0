@@ -69,21 +69,26 @@ cables. [Wire support and bend-radius reference](https://standards.nasa.gov/site
 
 ## Make the Rev A print package
 
-From the repository root, choose a new fit folder and a new package folder on
-the external drive. Set `CARRIER_FIT` and `CARRIER_PRINTS` to their absolute
-paths. Fetch the native assets with Git LFS. Run the routed fit macro in
-FreeCAD, then run the package builder with
-PrusaSlicer installed. Wait for `REV A BATTERY MOTION PASS` in the FreeCAD
-console and check for `routed-fit.json` before packaging.
+From the repository root, fetch the native assets with Git LFS. Install FreeCAD
+and PrusaSlicer, then run:
 
 ```sh
-mkdir "$CARRIER_FIT"
-COMPASS_CARRIER_SOURCE="$PWD/designs/carrier" \
-COMPASS_CARRIER_OUTPUT="$CARRIER_FIT" \
-/Applications/FreeCAD.app/Contents/Resources/bin/freecad "$PWD/designs/carrier/RunRoutedFit.FCMacro"
+just carrier-prints
+```
 
-python3 designs/carrier/print_package.py "$CARRIER_FIT" "$CARRIER_PRINTS" \
-  --archive "$PWD/site/assets/rev-a-print.zip"
+This command runs the routed fit with FreeCAD's Python interpreter, slices the
+complete package, verifies its source and member checksums, then atomically
+replaces `site/assets/rev-a-print.zip`. A failed fit, slice, or verification keeps
+the previous ZIP. It requires no GUI console or manual application shutdown.
+`just validate` runs it after rebuilding the baseline CAD and before building
+the site, so the ZIP records the regenerated baseline's exact hashes.
+
+The default FreeCAD resources are `/Applications/FreeCAD.app/Contents/Resources`.
+For another app bundle or an isolated output, use:
+
+```sh
+python3 designs/carrier/rebuild_prints.py \
+  --freecad-resources "$FREECAD_RESOURCES" --archive "$PRINT_ARCHIVE"
 ```
 
 The builder checks and slices the 12 installed parts and three interface test

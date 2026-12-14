@@ -11,6 +11,7 @@ import zipfile
 
 from layout import PRINT_PARTS
 import print_inputs
+import print_package
 
 
 class PrintInputTests(unittest.TestCase):
@@ -101,6 +102,36 @@ class PrintInputTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'archive is stale'):
                     print_inputs.verify_archive(data)
                 path.write_bytes(original)
+
+    def test_regenerated_baseline_requires_a_new_archive(self):
+        previous = self.archive()
+        native = self.baseline / 'stacked-fibonacci.FCStd'
+        native.write_bytes(b'regenerated native CAD')
+        manifest_path = self.baseline.parent / 'exports-manifest.json'
+        manifest = json.loads(manifest_path.read_text())
+        manifest['exports'][native.relative_to(self.root).as_posix()] = print_inputs.digest(native)
+        manifest_path.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, 'archive is stale'):
+            print_inputs.verify_archive(previous)
+        print_inputs.verify_archive(self.archive())
+
+    def test_archive_publication_verifies_before_replacing_previous_zip(self):
+        destination = self.root / 'rev-a-print.zip'
+        previous = self.archive()
+        destination.write_bytes(previous)
+        package = self.root / 'package'
+        package.mkdir()
+        for data, valid in ((self.archive(inputs={'old': 'baseline'}), False),
+                            (self.archive(), True)):
+            with self.subTest(valid=valid), zipfile.ZipFile(io.BytesIO(data)) as archive:
+                archive.extractall(package)
+                if valid:
+                    print_package.write_archive(package, destination)
+                    print_inputs.verify_archive(destination.read_bytes())
+                else:
+                    with self.assertRaisesRegex(ValueError, 'archive is stale'):
+                        print_package.write_archive(package, destination)
+                    self.assertEqual(destination.read_bytes(), previous)
 
     def test_lfs_pointer_is_not_a_materialized_input(self):
         path = self.carrier / 'native.py'
