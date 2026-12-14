@@ -21,7 +21,7 @@ jobs:
     - id: paths
       env:
         GH_TOKEN: "${{ github.token }}"
-        CI_INCLUDE_PATHS: '["designs/carrier/**","site/assets/rev-a-print.zip","designs/stacked/**","hardware/enclosure/**","site/electrical-inputs.json",".github/workflows/carrier-power.yml"]'
+        CI_INCLUDE_PATHS: '["justfile","validation.just","designs/carrier/**","site/assets/rev-a-print.zip","designs/stacked/**","hardware/enclosure/**","site/electrical-inputs.json",".github/workflows/carrier-power.yml"]'
         CI_IGNORE_PATHS: "[]"
       run: python3 .github/scripts/ci_changes.py
   power-policy:
@@ -35,7 +35,7 @@ jobs:
     - name: Install checkout and Python tools
       run: |
         apt-get -o Acquire::Retries=2 update
-        apt-get -o Acquire::Retries=2 install -y --no-install-recommends ca-certificates git git-lfs python3
+        apt-get -o Acquire::Retries=2 install -y --no-install-recommends ca-certificates git git-lfs just python3
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
         lfs: true
@@ -116,18 +116,11 @@ jobs:
     - name: Verify fit and slice the complete print kit
       shell: bash
       run: |
-        fit_dir="$RUNNER_TEMP/carrier-fit"
-        freecad="$RUNNER_TEMP/FreeCAD.app/Contents/Resources"
-        mkdir "$fit_dir"
-        PYTHONPATH="$freecad/lib:$GITHUB_WORKSPACE/designs/carrier" \
-          "$freecad/bin/python" -u - "$fit_dir/routed-fit.json" <<'PYTHON' 2>&1 | tee "$RUNNER_TEMP/carrier-fit.log"
-        from pathlib import Path
-        import sys
-        from routed_fit import check
-
-        check(Path(sys.argv[1]))
-        PYTHON
-        python3 designs/carrier/print_package.py "$fit_dir" "$RUNNER_TEMP/carrier-prints"
+        python3 designs/carrier/rebuild_prints.py \
+          --freecad-resources "$RUNNER_TEMP/FreeCAD.app/Contents/Resources" \
+          --archive "$RUNNER_TEMP/rev-a-print.zip" \
+          --scratch "$RUNNER_TEMP/carrier-build" \
+          2>&1 | tee "$RUNNER_TEMP/carrier-fit.log"
         PYTHONPATH=designs/carrier python3 - <<'PYTHON'
         from pathlib import Path
         from print_inputs import verify_archive
@@ -140,8 +133,7 @@ jobs:
         name: carrier-fit-and-print-package
         path: |
           ${{ runner.temp }}/carrier-fit.log
-          ${{ runner.temp }}/carrier-fit/routed-fit.json
-          ${{ runner.temp }}/carrier-prints/
+          ${{ runner.temp }}/rev-a-print.zip
         if-no-files-found: ignore
     needs:
     - ci_changes
@@ -175,6 +167,8 @@ jobs:
       - "**"
       - "!master"
     paths:
+    - justfile
+    - validation.just
     - designs/carrier/**
     - site/assets/rev-a-print.zip
     - designs/stacked/**
