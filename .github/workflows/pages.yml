@@ -40,7 +40,7 @@ jobs:
       - name: Check enclosure and narrow source contracts
         if: github.event_name != 'push' || github.ref != 'refs/heads/master'
         run: |
-          python3 -m unittest discover -s hardware/enclosure -p 'test_*.py' -v
+          python3 -m unittest discover -f -s hardware/enclosure -p 'test_*.py' -v
           python3 designs/stacked/run.py test
       - name: Check electrical prototype design
         if: github.event_name != 'push' || github.ref != 'refs/heads/master'
@@ -59,7 +59,7 @@ jobs:
           node site/node_modules/playwright/cli.js install --with-deps chromium webkit
       - name: Test site source
         if: github.event_name != 'push' || github.ref != 'refs/heads/master'
-        run: python3 -m unittest discover -s site -p 'test_*.py' -v
+        run: python3 -m unittest discover -f -s site -p 'test_*.py' -v
       - name: Build and verify site media
         run: |
           python3 site/build.py --output "$RUNNER_TEMP/compass-pages"

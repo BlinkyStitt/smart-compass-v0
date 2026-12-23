@@ -41,8 +41,8 @@ jobs:
         lfs: true
     - name: Verify the event revision
       run: test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
-    - run: python3 -m unittest discover -s designs/carrier/wall-power/firmware
-    - run: python3 -m unittest discover -s designs/carrier
+    - run: python3 -m unittest discover -f -s designs/carrier/wall-power/firmware
+    - run: python3 -m unittest discover -f -s designs/carrier
     needs:
     - ci_changes
     if: "${{ needs.ci_changes.outputs.run_validation == 'true' }}"
